@@ -169,3 +169,22 @@ export function calculateEmployeeMonthlyHours(employeeId, shifts = [], year, mon
   const total = empShifts.reduce((acc, s) => acc + calculateShiftHours(s.start_time, s.end_time), 0);
   return Math.round(total * 10) / 10;
 }
+
+/**
+ * Calculează numărul de zile lucrătoare (Luni-Vineri, fără zilele libere de la stat) dintr-o lună dată
+ */
+export function getWorkingDaysInMonth(year, month, publicHolidays = []) {
+  const holidaySet = new Set(
+    (publicHolidays || []).map((h) => (typeof h === 'string' ? h : h.date))
+  );
+  return getDaysInMonth(year, month).filter(
+    (d) => !d.isWeekend && !holidaySet.has(d.dateString)
+  ).length;
+}
+
+/**
+ * Calculează norma lunară de ore (zile lucrătoare * 8 ore)
+ */
+export function getMonthlyNormHours(year, month, publicHolidays = []) {
+  return getWorkingDaysInMonth(year, month, publicHolidays) * 8;
+}

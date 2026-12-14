@@ -1,4 +1,4 @@
-import { getDaysInMonth, calculateEmployeeMonthlyHours } from '../../utils/monthCalculations';
+import { getDaysInMonth, calculateEmployeeMonthlyHours, getMonthlyNormHours } from '../../utils/monthCalculations';
 import { calculateShiftHours, formatTimeShort } from '../../utils/timeCalculations';
 import { resolveShiftStyleAndLabel } from '../../utils/shiftTemplateHelpers';
 import { Plus, RotateCcw, Clock, AlertTriangle } from 'lucide-react';
@@ -10,11 +10,16 @@ export default function MonthlyScheduleGrid({
   shifts = [], 
   missingHours = [],
   templates = [],
+  publicHolidays = [],
   selectedEmployeeFilter = 'all',
   onEditShift, 
   onAddShiftForDate 
 }) {
   const days = getDaysInMonth(year, month);
+  const monthlyNormHours = getMonthlyNormHours(year, month, publicHolidays);
+  const holidayMap = new Map(
+    (publicHolidays || []).map((h) => [typeof h === 'string' ? h : h.date, typeof h === 'string' ? 'Zi liberă de la stat' : h.name])
+  );
 
   // Filtrare angajați dacă este selectat unul anume
   const visibleEmployees = selectedEmployeeFilter === 'all'
@@ -31,11 +36,16 @@ export default function MonthlyScheduleGrid({
               <th className="py-3 px-4 text-left w-52 min-w-[200px] sticky left-0 z-30 bg-slate-50 border-r border-slate-200">
                 Angajat
               </th>
-              {days.map((day) => (
+              {days.map((day) => {
+                const holidayName = holidayMap.get(day.dateString);
+                return (
                 <th
                   key={day.dateString}
+                  title={holidayName || undefined}
                   className={`py-2 px-1 text-center min-w-[46px] border-r border-slate-200/80 last:border-r-0 ${
-                    day.isToday 
+                    holidayName
+                      ? 'bg-rose-50 text-rose-700'
+                      : day.isToday 
                       ? 'bg-emerald-100/70 text-emerald-900 font-bold' 
                       : day.isWeekend 
                       ? 'bg-slate-100/60 text-slate-400' 
@@ -44,12 +54,15 @@ export default function MonthlyScheduleGrid({
                 >
                   <div className="text-[10px] uppercase font-bold tracking-tight">{day.dayNameShort}</div>
                   <div className={`text-xs mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-full ${
-                    day.isToday ? 'bg-emerald-600 text-white font-bold' : 'font-semibold text-slate-800'
+                    holidayName
+                      ? 'bg-rose-200/70 text-rose-900 font-bold'
+                      : day.isToday ? 'bg-emerald-600 text-white font-bold' : 'font-semibold text-slate-800'
                   }`}>
                     {day.dayNumber}
                   </div>
                 </th>
-              ))}
+                );
+              })}
               <th className="py-3 px-3 text-center min-w-[100px] sticky right-0 z-30 bg-slate-50 border-l border-slate-200 font-bold">
                 Total Lună
               </th>
@@ -163,11 +176,17 @@ export default function MonthlyScheduleGrid({
                   {/* Sticky Monthly Total Column */}
                   <td className="py-2 px-3 text-center align-middle sticky right-0 z-10 bg-slate-50 group-hover:bg-slate-100/80 border-l border-slate-200">
                     <div className="flex flex-col items-center justify-center">
-                      <span className="font-black text-slate-800 text-xs px-2 py-0.5 rounded-md bg-white border border-slate-200 shadow-2xs">
-                        {monthlyHours}h
+                      <span className="font-black text-slate-800 text-xs px-2 py-0.5 rounded-md bg-white border border-slate-200 shadow-2xs whitespace-nowrap">
+                        {monthlyHours}h / {monthlyNormHours}h
                       </span>
-                      <span className="text-[10px] text-slate-400 mt-0.5">
-                        {Math.round((monthlyHours / 160) * 100)}% normă
+                      <span className={`text-[10px] mt-0.5 font-medium ${
+                        monthlyHours === monthlyNormHours
+                          ? 'text-emerald-600'
+                          : monthlyHours > monthlyNormHours
+                          ? 'text-amber-600'
+                          : 'text-slate-400'
+                      }`}>
+                        {monthlyNormHours > 0 ? Math.round((monthlyHours / monthlyNormHours) * 100) : 0}% normă
                       </span>
                     </div>
                   </td>

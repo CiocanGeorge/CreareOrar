@@ -20,7 +20,8 @@ import MonthlyCalendarView from '../components/schedule/MonthlyCalendarView';
 import ShiftForm from '../components/schedule/ShiftForm';
 import ShiftTemplatesModal from '../components/schedule/ShiftTemplatesModal';
 import ExportScheduleModal from '../components/schedule/ExportScheduleModal';
-import { MONTH_NAMES_RO, getWeekDaysForDate } from '../utils/monthCalculations';
+import PublicHolidaysModal from '../components/schedule/PublicHolidaysModal';
+import { MONTH_NAMES_RO, getWeekDaysForDate, getWorkingDaysInMonth, getMonthlyNormHours } from '../utils/monthCalculations';
 import { calculateShiftHours } from '../utils/timeCalculations';
 import { 
   CalendarDays, 
@@ -35,7 +36,8 @@ import {
   Plus,
   Clock,
   Sparkles,
-  Download
+  Download,
+  CalendarOff
 } from 'lucide-react';
 
 export default function SchedulePage() {
@@ -57,6 +59,38 @@ export default function SchedulePage() {
 
   // Filtru angajați comun
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState('all');
+
+  // Zile libere de la stat (salvate în localStorage)
+  const [publicHolidays, setPublicHolidays] = useState(() => {
+    try {
+      const saved = localStorage.getItem('creareOrar_publicHolidays');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isHolidaysModalOpen, setIsHolidaysModalOpen] = useState(false);
+
+  const handleAddHoliday = (holiday) => {
+    setPublicHolidays((prev) => {
+      const updated = [...prev, holiday];
+      localStorage.setItem('creareOrar_publicHolidays', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleRemoveHoliday = (dateStr) => {
+    setPublicHolidays((prev) => {
+      const updated = prev.filter((h) => h.date !== dateStr);
+      localStorage.setItem('creareOrar_publicHolidays', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const workingDaysCount = getWorkingDaysInMonth(selectedYear, selectedMonth, publicHolidays);
+  const monthlyNormHours = getMonthlyNormHours(selectedYear, selectedMonth, publicHolidays);
+  const monthPrefix = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
+  const holidaysInMonthCount = publicHolidays.filter((h) => h.date.startsWith(monthPrefix)).length;
 
   // Formular modal
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
@@ -400,7 +434,7 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
             <select
@@ -416,14 +450,32 @@ export default function SchedulePage() {
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            onClick={handleOpenAddGeneral}
-            className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs"
-            title="Adaugă tură nouă"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/70">
+              {workingDaysCount} zile lucrătoare · {monthlyNormHours}h normă
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsHolidaysModalOpen(true)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1 transition-colors ${
+                holidaysInMonthCount > 0
+                  ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+              title="Gestionează zilele libere de la stat"
+            >
+              <CalendarOff className="w-3.5 h-3.5" />
+              <span>Zile libere{holidaysInMonthCount > 0 ? ` (${holidaysInMonthCount})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenAddGeneral}
+              className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs"
+              title="Adaugă tură nouă"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -443,6 +495,7 @@ export default function SchedulePage() {
               shifts={shifts}
               missingHours={missingHours}
               templates={templates}
+              publicHolidays={publicHolidays}
               selectedEmployeeFilter={selectedEmployeeFilter}
               onEditShift={handleOpenEdit}
               onAddShiftForDate={handleOpenAddForDate}
@@ -456,6 +509,7 @@ export default function SchedulePage() {
               employees={employees}
               shifts={shifts}
               templates={templates}
+              publicHolidays={publicHolidays}
               selectedEmployeeFilter={selectedEmployeeFilter}
               onEditShift={handleOpenEdit}
               onAddShiftForDate={handleOpenAddForDate}
@@ -518,6 +572,17 @@ export default function SchedulePage() {
         missingHours={missingHours}
         initialYear={selectedYear}
         initialMonth={selectedMonth}
+      />
+
+      {/* Modal Zile Libere de la Stat */}
+      <PublicHolidaysModal
+        isOpen={isHolidaysModalOpen}
+        onClose={() => setIsHolidaysModalOpen(false)}
+        year={selectedYear}
+        month={selectedMonth}
+        publicHolidays={publicHolidays}
+        onAddHoliday={handleAddHoliday}
+        onRemoveHoliday={handleRemoveHoliday}
       />
     </div>
   );
