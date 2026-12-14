@@ -156,3 +156,21 @@ drop policy if exists "Utilizatorii pot gestiona propriile ore suplimentare" on 
 create policy "Utilizatorii pot gestiona propriile ore suplimentare"
   on overtime_records for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- 5. Zile libere de la stat
+create table if not exists public_holidays (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users not null,
+  date date not null,
+  name text default 'Zi liberă de la stat',
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique (user_id, date)
+);
+
+create index if not exists idx_public_holidays_user_id on public_holidays(user_id);
+create index if not exists idx_public_holidays_date on public_holidays(date);
+alter table public_holidays enable row level security;
+
+drop policy if exists "Utilizatorii pot gestiona propriile zile libere" on public_holidays;
+create policy "Utilizatorii pot gestiona propriile zile libere"
+  on public_holidays for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+

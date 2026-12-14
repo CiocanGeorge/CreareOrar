@@ -12,7 +12,10 @@ import {
   fetchShiftTemplates,
   createShiftTemplate,
   deleteShiftTemplate,
-  syncWeeklyOvertimeRecords
+  syncWeeklyOvertimeRecords,
+  fetchPublicHolidays,
+  createPublicHoliday,
+  deletePublicHoliday
 } from '../lib/databaseService';
 import ScheduleCalendar from '../components/schedule/ScheduleCalendar';
 import MonthlyScheduleGrid from '../components/schedule/MonthlyScheduleGrid';
@@ -60,31 +63,26 @@ export default function SchedulePage() {
   // Filtru angajați comun
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState('all');
 
-  // Zile libere de la stat (salvate în localStorage)
-  const [publicHolidays, setPublicHolidays] = useState(() => {
-    try {
-      const saved = localStorage.getItem('creareOrar_publicHolidays');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // Zile libere de la stat (din Supabase)
+  const [publicHolidays, setPublicHolidays] = useState([]);
   const [isHolidaysModalOpen, setIsHolidaysModalOpen] = useState(false);
 
-  const handleAddHoliday = (holiday) => {
-    setPublicHolidays((prev) => {
-      const updated = [...prev, holiday];
-      localStorage.setItem('creareOrar_publicHolidays', JSON.stringify(updated));
-      return updated;
-    });
+  const handleAddHoliday = async (holiday) => {
+    try {
+      const created = await createPublicHoliday(user?.id, holiday);
+      setPublicHolidays((prev) => [...prev, created]);
+    } catch (err) {
+      console.error('Eroare la salvarea zilei libere:', err);
+    }
   };
 
-  const handleRemoveHoliday = (dateStr) => {
-    setPublicHolidays((prev) => {
-      const updated = prev.filter((h) => h.date !== dateStr);
-      localStorage.setItem('creareOrar_publicHolidays', JSON.stringify(updated));
-      return updated;
-    });
+  const handleRemoveHoliday = async (dateStr) => {
+    try {
+      await deletePublicHoliday(user?.id, dateStr);
+      setPublicHolidays((prev) => prev.filter((h) => h.date !== dateStr));
+    } catch (err) {
+      console.error('Eroare la ștergerea zilei libere:', err);
+    }
   };
 
   const workingDaysCount = getWorkingDaysInMonth(selectedYear, selectedMonth, publicHolidays);
@@ -104,16 +102,18 @@ export default function SchedulePage() {
       setLoading(true);
     }
     try {
-      const [empsData, shiftsData, missingData, templatesData] = await Promise.all([
+      const [empsData, shiftsData, missingData, templatesData, holidaysData] = await Promise.all([
         fetchEmployees(user?.id),
         fetchShifts(user?.id),
         fetchMissingHours(user?.id),
         fetchShiftTemplates(user?.id),
+        fetchPublicHolidays(user?.id),
       ]);
       setEmployees(empsData);
       setShifts(shiftsData);
       setMissingHours(missingData);
       setTemplates(templatesData || []);
+      setPublicHolidays(holidaysData || []);
 
       // Sincronizare automată ore suplimentare pentru depășirile de 40h/săpt. fără ore de recuperat
       if (shiftsData && shiftsData.length > 0) {

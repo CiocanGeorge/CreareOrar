@@ -986,3 +986,47 @@ export async function syncWeeklyOvertimeRecords(userId, shifts = [], missingHour
   return await fetchOvertimeRecords(userId);
 }
 
+// ==========================================
+// 5. ZILE LIBERE DE LA STAT (PUBLIC_HOLIDAYS)
+// ==========================================
+
+export async function fetchPublicHolidays(userId) {
+  const { data, error } = await supabase
+    .from('public_holidays')
+    .select('*')
+    .eq('user_id', userId)
+    .order('date', { ascending: true });
+
+  if (error) {
+    console.error('Error fetching public holidays:', error);
+    return [];
+  }
+  return data || [];
+}
+
+export async function createPublicHoliday(userId, holiday) {
+  const { data, error } = await supabase
+    .from('public_holidays')
+    .insert([{
+      user_id: userId,
+      date: holiday.date,
+      name: holiday.name || 'Zi liberă de la stat',
+    }])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deletePublicHoliday(userId, dateStr) {
+  const { error } = await supabase
+    .from('public_holidays')
+    .delete()
+    .eq('user_id', userId)
+    .eq('date', dateStr);
+
+  if (error) throw error;
+  return true;
+}
+
